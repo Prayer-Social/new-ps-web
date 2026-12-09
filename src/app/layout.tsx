@@ -1,9 +1,5 @@
-
 import type { Metadata } from "next";
 import { Open_Sans } from "next/font/google";
-
-import SiteHeader from "@/components/layout/SiteHeader";
-import SiteFooter from "@/components/layout/SiteFooter";
 
 import "./globals.css";
 
@@ -29,13 +25,7 @@ export default function RootLayout({
       <body
         className={`${openSans.variable} font-sans antialiased`}
       >
-        <SiteHeader />
-
-        <main id="main-content">
-          {children}
-        </main>
-
-        <SiteFooter />
+        {children}
       </body>
     </html>
   );
