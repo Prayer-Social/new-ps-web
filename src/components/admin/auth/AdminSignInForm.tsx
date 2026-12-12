@@ -52,54 +52,100 @@ export default function AdminSignInForm() {
   const [isLoading, setIsLoading] = useState(false);
 
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+ 
 
-  async function handleSubmit(
-    event: FormEvent<HTMLFormElement>,
-  ) {
-    event.preventDefault();
+ async function handleSubmit(
+  event: FormEvent<HTMLFormElement>,
+) {
+  event.preventDefault();
 
-    if (isLoading) return;
+  if (isLoading) return;
 
-    setError("");
-    setSuccess("");
+  setError("");
 
-    if (!email.trim() || !password) {
-      setError("Please enter your email address and password.");
-      return;
-    }
+  if (!email.trim() || !password) {
+    setError(
+      "Please enter your email address and password.",
+    );
+    return;
+  }
 
-    setIsLoading(true);
+  setIsLoading(true);
 
-    try {
-      const auth = getFirebaseAuth();
+  try {
+    const auth = getFirebaseAuth();
 
-      // Temporary authentication testing:
-      // Do not persist the Firebase session yet.
-      await setPersistence(auth, inMemoryPersistence);
+    await setPersistence(auth, inMemoryPersistence);
 
+    const userCredential =
       await signInWithEmailAndPassword(
         auth,
         email.trim(),
         password,
       );
 
-      // End the test session until secure admin
-      // authorization is implemented.
-      await signOut(auth);
+    let sessionCreated = false;
 
-      setSuccess(
-        "Authentication successful. Your Prayer.Social account has been verified.",
+    try {
+      const idToken =
+        await userCredential.user.getIdToken();
+
+      const response = await fetch(
+        "/api/admin/auth/session",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+          },
+          credentials: "same-origin",
+        },
       );
 
+      if (response.status === 403) {
+        setError(
+          "Your account is not authorized to access the administration portal.",
+        );
+        return;
+      }
+
+     if (!response.ok) {
+  const data = await response.json().catch(() => null);
+
+  if (process.env.NODE_ENV === "development") {
+    console.error("[Admin Auth] Session request failed:", {
+      status: response.status,
+      message: data?.message,
+    });
+  }
+
+  setError(
+    typeof data?.message === "string"
+      ? data.message
+      : "Unable to establish an administrator session. Please try again.",
+  );
+
+  return;
+}
+
+      sessionCreated = true;
+    } finally {
+      // The Firebase client session is no longer needed.
+      // The server now manages the website session.
+      await signOut(auth).catch(() => undefined);
+    }
+
+    if (sessionCreated) {
       setPassword("");
       setShowPassword(false);
-    } catch (error: unknown) {
-      setError(getSignInErrorMessage(error));
-    } finally {
-      setIsLoading(false);
+
+      window.location.replace("/admin");
     }
+  } catch (error: unknown) {
+    setError(getSignInErrorMessage(error));
+  } finally {
+    setIsLoading(false);
   }
+}
 
   return (
     <form
@@ -117,15 +163,6 @@ export default function AdminSignInForm() {
         </div>
       )}
 
-      {/* Success message */}
-      {success && (
-        <div
-          role="status"
-          className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm leading-relaxed text-green-700"
-        >
-          {success}
-        </div>
-      )}
 
       {/* Email address */}
       <div className="space-y-2">
